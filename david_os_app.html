@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0C1219">
+<title>DAVID OS</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+:root{
+  --bg:#0C1219;--s1:#111A24;--s2:#1A2535;
+  --border:#1A2535;--text:#D8E8F5;--muted:#4A6580;
+  --orange:#F7931A;--green:#00C97B;--red:#FF4757;
+  --blue:#2D8EFF;--purple:#8B5CF6;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;min-height:100vh;padding-bottom:80px}
+
+/* Header */
+.header{padding:16px 20px 12px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)}
+.logo{font-size:18px;font-weight:700;letter-spacing:-0.5px;color:var(--text)}
+.logo span{color:var(--orange)}
+.clock{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Tab bar */
+.tabbar{position:fixed;bottom:0;left:0;right:0;background:var(--s1);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;transition:opacity .15s}
+.tab.active .tab-icon{color:var(--orange)}
+.tab.active .tab-label{color:var(--orange)}
+.tab-icon{font-size:20px;color:var(--muted)}
+.tab-label{font-size:10px;color:var(--muted)}
+
+/* Pages */
+.page{display:none;padding:16px 16px 0}
+.page.active{display:block}
+
+/* Cards */
+.card{background:var(--s1);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px}
+.card-title{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.big{font-size:32px;font-weight:700;letter-spacing:-1px}
+.sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* Day header */
+.day-header{background:var(--s1);border-radius:16px;padding:16px;margin-bottom:12px;border-left:3px solid var(--orange)}
+.day-name{font-size:22px;font-weight:700}
+.day-sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* Workout exercises */
+.exercise{background:var(--s2);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.ex-name{font-size:14px;font-weight:500}
+.ex-detail{font-size:12px;color:var(--muted);margin-top:2px}
+.ex-badge{background:rgba(247,147,26,.15);color:var(--orange);font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px;white-space:nowrap}
+
+/* Schedule */
+.schedule-item{display:flex;gap:12px;margin-bottom:10px;align-items:flex-start}
+.sch-time{font-size:12px;color:var(--orange);font-weight:600;width:48px;flex-shrink:0;padding-top:2px;font-variant-numeric:tabular-nums}
+.sch-content{flex:1;background:var(--s2);border-radius:10px;padding:10px 12px}
+.sch-title{font-size:13px;font-weight:500}
+.sch-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.sch-meal{border-left:2px solid var(--green)}
+.sch-training{border-left:2px solid var(--orange)}
+.sch-work{border-left:2px solid var(--blue)}
+.sch-urgent{border-left:2px solid var(--red)}
+
+/* Nutrition */
+.meal-card{background:var(--s2);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.meal-time{font-size:11px;color:var(--orange);font-weight:600;margin-bottom:4px}
+.meal-name{font-size:14px;font-weight:500;margin-bottom:4px}
+.meal-detail{font-size:11px;color:var(--muted)}
+.macro-row{display:flex;gap:8px;margin-top:8px}
+.macro{background:var(--s1);border-radius:8px;padding:5px 10px;text-align:center;flex:1}
+.macro-val{font-size:13px;font-weight:600;color:var(--text)}
+.macro-lbl{font-size:9px;color:var(--muted);margin-top:1px}
+
+/* Progress bars */
+.prog-wrap{margin:10px 0}
+.prog-label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px}
+.prog-track{height:6px;background:var(--border);border-radius:10px;overflow:hidden}
+.prog-fill{height:100%;border-radius:10px;background:var(--orange)}
+
+/* FAE standards */
+.fae-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.fae-row:last-child{border-bottom:none}
+.fae-name{flex:1;font-size:13px;font-weight:500}
+.fae-bars{flex:2;display:flex;gap:4px;align-items:center}
+.fae-val{font-size:13px;font-weight:600;color:var(--orange);width:40px;text-align:right}
+.fae-mini-bar{height:8px;border-radius:4px;background:var(--green)}
+.fae-mini-track{height:8px;border-radius:4px;background:var(--border);flex:1;overflow:hidden}
+
+/* Pills */
+.pill{display:inline-flex;align-items:center;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;margin:2px}
+.pill-green{background:rgba(0,201,123,.15);color:var(--green)}
+.pill-orange{background:rgba(247,147,26,.15);color:var(--orange)}
+.pill-red{background:rgba(255,71,87,.15);color:var(--red)}
+.pill-blue{background:rgba(45,142,255,.15);color:var(--blue)}
+
+/* Alert */
+.alert{background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.3);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:12px;color:#C4B5FD}
+.alert-orange{background:rgba(247,147,26,.1);border-color:rgba(247,147,26,.3);color:var(--orange)}
+
+/* Metric grid */
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.metric{background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:14px}
+.metric-lbl{font-size:10px;color:var(--muted);margin-bottom:4px}
+.metric-val{font-size:22px;font-weight:700}
+.metric-sub{font-size:10px;color:var(--muted);margin-top:2px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">DAVID <span>OS</span></div>
+  <div class="clock" id="clock">--:--</div>
+</div>
+
+<!-- TAB PAGES -->
+
+<!-- HOY -->
+<div class="page active" id="page-hoy">
+  <div id="hoy-content"></div>
+</div>
+
+<!-- GYM -->
+<div class="page" id="page-gym">
+  <div id="gym-content"></div>
+</div>
+
+<!-- NUTRICIÓN -->
+<div class="page" id="page-nutricion">
+  <div id="nutri-content"></div>
+</div>
+
+<!-- FAE -->
+<div class="page" id="page-fae">
+  <div id="fae-content"></div>
+</div>
+
+<!-- TAB BAR -->
+<div class="tabbar">
+  <div class="tab active" onclick="goTab('hoy',this)">
+    <div class="tab-icon">◉</div>
+    <div class="tab-label">Hoy</div>
+  </div>
+  <div class="tab" onclick="goTab('gym',this)">
+    <div class="tab-icon">◈</div>
+    <div class="tab-label">Gym</div>
+  </div>
+  <div class="tab" onclick="goTab('nutricion',this)">
+    <div class="tab-icon">◇</div>
+    <div class="tab-label">Nutrición</div>
+  </div>
+  <div class="tab" onclick="goTab('fae',this)">
+    <div class="tab-icon">◆</div>
+    <div class="tab-label">FAE</div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────
+const DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+const ENTRENOS = {
+  'Lunes':     {tipo:'EMPUJE', color:'#F7931A', ejercicios:[
+    {nombre:'Press banca plano', series:'4 × 8 reps', musculo:'Pecho'},
+    {nombre:'Press militar pie', series:'4 × 8 reps', musculo:'Hombros'},
+    {nombre:'Fondos paralelas', series:'3 × fallo', musculo:'Tríceps'},
+    {nombre:'Elevaciones laterales', series:'3 × 12 reps', musculo:'Hombros'},
+  ], fae:'Abdominales FAE 3×1:30min'},
+  'Martes':    {tipo:'RESISTENCIA FAE', color:'#2D8EFF', ejercicios:[
+    {nombre:'Carrera continua', series:'30 minutos', musculo:'Cardio'},
+    {nombre:'Abdominales FAE', series:'3 × 1:30min', musculo:'Core'},
+    {nombre:'Flexiones FAE', series:'3 × 1:30min', musculo:'Pecho'},
+  ], fae:'Registrar tiempo de carrera'},
+  'Miércoles': {tipo:'JALONES', color:'#8B5CF6', ejercicios:[
+    {nombre:'Dominadas agarre amplio', series:'4 × 5+ reps', musculo:'Espalda'},
+    {nombre:'Remo con barra', series:'4 × 8 reps', musculo:'Espalda media'},
+    {nombre:'Jalones polea alta', series:'3 × 10 reps', musculo:'Dorsal'},
+    {nombre:'Curl bíceps barra', series:'3 × 10 reps', musculo:'Bíceps'},
+  ], fae:'Barra colgado 3×45seg'},
+  'Jueves':    {tipo:'PIERNAS', color:'#00C97B', ejercicios:[
+    {nombre:'Sentadilla con barra', series:'4 × 8 reps', musculo:'Cuádriceps'},
+    {nombre:'Prensa de piernas', series:'3 × 10 reps', musculo:'Piernas'},
+    {nombre:'Curl isquiotibiales', series:'3 × 10 reps', musculo:'Femoral'},
+    {nombre:'Pantorrillas máquina', series:'4 × 15 reps', musculo:'Gemelos'},
+    {nombre:'Plancha abdominal', series:'3 × 45 seg', musculo:'Core'},
+  ], fae:'Core y estabilidad'},
+  'Viernes':   {tipo:'EMPUJE + VELOCIDAD', color:'#FF4757', ejercicios:[
+    {nombre:'Press inclinado mancuernas', series:'3 × 10 reps', musculo:'Pecho alto'},
+    {nombre:'Hombros posteriores', series:'3 × 12 reps', musculo:'Deltoides post.'},
+    {nombre:'Intervalos 200m × 6', series:'200m rápido + 200m trote', musculo:'Velocidad FAE'},
+  ], fae:'Velocidad 2 millas'},
+  'Sábado':    {tipo:'NATACIÓN + MOVILIDAD', color:'#2D8EFF', ejercicios:[
+    {nombre:'Natación continua', series:'400-600 metros', musculo:'Full body'},
+    {nombre:'Movilidad cadera', series:'15 minutos', musculo:'Flexibilidad'},
+    {nombre:'Barra colgado', series:'3 × 45 segundos', musculo:'Postura'},
+  ], fae:'Natación 200m — registrar tiempo'},
+  'Domingo':   {tipo:'RECUPERACIÓN ACTIVA', color:'#4A6580', ejercicios:[
+    {nombre:'Caminata', series:'30 minutos', musculo:'Activo'},
+    {nombre:'Estiramientos', series:'20 minutos', musculo:'Flexibilidad'},
+    {nombre:'Barra colgado', series:'3 × 30 segundos', musculo:'Postura'},
+  ], fae:'Evaluar semana en DAVID OS'},
+};
+
+const HORARIO = [
+  {h:'05:30', titulo:'Despertar', sub:'Sin snooze. Agua fría. Barra 3×30seg.', tipo:'training'},
+  {h:'06:00', titulo:'Desayuno ligero', sub:'2 huevos + fruta antes del gym.', tipo:'meal'},
+  {h:'06:50', titulo:'Salir al gimnasio', sub:'15 min de traslado. No llegues tarde.', tipo:'training'},
+  {h:'07:00', titulo:'Entrenamiento', sub:'Ver tab GYM para ejercicios del día.', tipo:'training'},
+  {h:'09:00', titulo:'Ducha fría 2 min', sub:'Recuperación + testosterona.', tipo:'training'},
+  {h:'09:30', titulo:'ETFs + BTC + DABIT', sub:'Máx 20 min. IBKR + precio BTC.', tipo:'work'},
+  {h:'10:45', titulo:'Prepararse — almuerzo', sub:'Almuerzo con abuelo en 15 min.', tipo:'meal'},
+  {h:'11:00', titulo:'Almuerzo con abuelo', sub:'Doble proteína + menestra + aguacate. Post-entreno principal.', tipo:'meal'},
+  {h:'12:30', titulo:'Academia FAE 45 min', sub:'Finanzas, macroeconomía o legislación Ecuador.', tipo:'work'},
+  {h:'13:30', titulo:'Grabar video', sub:'Tema del día para Instagram. 60-90 seg.', tipo:'work'},
+  {h:'14:30', titulo:'3 llamadas prospectos', sub:'Seguros + ETFs + DABIT. La venta es diaria.', tipo:'work'},
+  {h:'15:30', titulo:'Duolingo italiano', sub:'20 min. No rompas la racha.', tipo:'work'},
+  {h:'16:30', titulo:'Merienda', sub:'Tostadas + maní + banano.', tipo:'meal'},
+  {h:'17:00', titulo:'Habilidad del día', sub:'1 conversación intencional nueva.', tipo:'work'},
+  {h:'19:00', titulo:'Cena con abuelos', sub:'Proteína + vegetales. Sin pantallas.', tipo:'meal'},
+  {h:'20:00', titulo:'Lectura estoica', sub:'20 min. Marco Aurelio o Epicteto.', tipo:'work'},
+  {h:'20:30', titulo:'Revisión del día', sub:'5 min: cumpliste tus intenciones?', tipo:'work'},
+  {h:'20:45', titulo:'Creatina + batido nocturno', sub:'5g creatina + leche + huevo. El músculo crece de noche.', tipo:'meal'},
+  {h:'21:00', titulo:'MEDICACIÓN', sub:'Dutasteride + Minoxidil AHORA.', tipo:'urgent'},
+  {h:'22:00', titulo:'Dormir', sub:'7-8 horas. Sin pantallas.', tipo:'urgent'},
+];
+
+const COMIDAS = [
+  {hora:'06:00', nombre:'Desayuno ligero (pre-gym)', items:['2 huevos enteros','1 fruta (banano o manzana)','Agua'], kcal:280, prot:16, carbs:30, grasa:10},
+  {hora:'11:00', nombre:'Almuerzo post-entreno (con abuelo)', items:['200g pollo/atún/res','Arroz + menestra (1 taza c/u)','½ aguacate','Ensalada de vegetales'], kcal:700, prot:55, carbs:65, grasa:18},
+  {hora:'16:30', nombre:'Merienda', items:['2 tostadas','2 cucharadas mantequilla de maní','1 banano'], kcal:350, prot:12, carbs:45, grasa:14},
+  {hora:'19:00', nombre:'Cena (con abuelos)', items:['150g proteína (sardinas/pollo/huevo)','Vegetales salteados o sopa','Pequeña porción arroz opcional'], kcal:420, prot:38, carbs:25, grasa:12},
+  {hora:'20:45', nombre:'Batido nocturno + creatina', items:['250ml leche entera','2 huevos enteros','5g creatina monohidratada','Opcional: 1 banano'], kcal:350, prot:28, carbs:28, grasa:12},
+];
+
+const FAE_STANDARDS = [
+  {nombre:'Abdominales', unidad:'reps / 1:30min', actual:0, min:35, bueno:45, excelente:55, color:'#F7931A'},
+  {nombre:'Flexiones', unidad:'reps / 1:30min', actual:0, min:25, bueno:35, excelente:45, color:'#2D8EFF'},
+  {nombre:'Carrera 2 millas', unidad:'min (menor=mejor)', actual:99, min:18, bueno:16, excelente:14, color:'#00C97B', invertido:true},
+  {nombre:'Natación 200m', unidad:'min (menor=mejor)', actual:99, min:5, bueno:4, excelente:3.5, color:'#8B5CF6', invertido:true},
+];
+
+// ── STATE ─────────────────────────────────────────────────
+let faeData = JSON.parse(localStorage.getItem('fae_data') || '{"abd":0,"flex":0,"carrera":99,"natacion":99}');
+
+// ── TABS ──────────────────────────────────────────────────
+function goTab(name, el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+  renderPage(name);
+}
+
+// ── CLOCK ─────────────────────────────────────────────────
+function updateClock(){
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── RENDER HOY ────────────────────────────────────────────
+function renderHoy(){
+  const now = new Date();
+  const dia = DIAS[now.getDay()];
+  const hora = now.getHours();
+  const entreno = ENTRENOS[dia] || ENTRENOS['Domingo'];
+
+  // Find current block
+  const bloques = {5:'Madrugada — prepárate',6:'Mañana — desayuno y gym',7:'Gimnasio activo',8:'Gimnasio activo',9:'Post-entreno',10:'Recuperación y finanzas',11:'Almuerzo con abuelo',12:'Almuerzo con abuelo',13:'Academia FAE',14:'Contenido y ventas',15:'Llamadas y Duolingo',16:'Merienda',17:'Habilidades sociales',18:'Preparar cena',19:'Cena con abuelos',20:'Cierre del día',21:'Medicación y noche'};
+  const bloque = bloques[hora] || (hora<5?'Duerme — mañana 05:30':'Tiempo libre');
+
+  // Próximas tareas
+  const proximas = HORARIO.filter(h=>{
+    const [hh] = h.h.split(':').map(Number);
+    return hh >= hora && hh <= hora+3;
+  }).slice(0,3);
+
+  let html = `
+    <div class="day-header">
+      <div class="day-name">${dia}</div>
+      <div class="day-sub">${bloque}</div>
+    </div>`;
+
+  if(hora === 21 || hora === 20){
+    html += `<div class="alert"><strong>MEDICACIÓN HOY</strong><br>Dutasteride + Minoxidil ahora mismo. Cada día cuenta.</div>`;
+  }
+
+  html += `<div class="card">
+    <div class="card-title">Entrenamiento de hoy</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <div style="background:${entreno.color}22;color:${entreno.color};padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700">${entreno.tipo}</div>
+    </div>
+    <div style="font-size:12px;color:var(--muted)">FAE: ${entreno.fae}</div>
+  </div>`;
+
+  html += `<div class="card">
+    <div class="card-title">Próximas tareas</div>`;
+  proximas.forEach(t=>{
+    const col = t.tipo==='meal'?'var(--green)':t.tipo==='urgent'?'var(--red)':t.tipo==='training'?'var(--orange)':'var(--blue)';
+    html += `<div class="schedule-item">
+      <div class="sch-time">${t.h}</div>
+      <div class="sch-content sch-${t.tipo}" style="border-left-color:${col}">
+        <div class="sch-title">${t.titulo}</div>
+        <div class="sch-sub">${t.sub}</div>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Macros del día
+  const totalProt = COMIDAS.reduce((s,c)=>s+c.prot,0);
+  const totalKcal = COMIDAS.reduce((s,c)=>s+c.kcal,0);
+  html += `<div class="metrics">
+    <div class="metric">
+      <div class="metric-lbl">Proteína objetivo</div>
+      <div class="metric-val" style="color:var(--green)">${totalProt}g</div>
+      <div class="metric-sub">de 150g objetivo</div>
+    </div>
+    <div class="metric">
+      <div class="metric-lbl">Calorías objetivo</div>
+      <div class="metric-val" style="color:var(--orange)">${totalKcal}</div>
+      <div class="metric-sub">kcal para masa muscular</div>
+    </div>
+  </div>`;
+
+  document.getElementById('hoy-content').innerHTML = html;
+}
+
+// ── RENDER GYM ────────────────────────────────────────────
+function renderGym(){
+  const dia = DIAS[new Date().getDay()];
+  const entreno = ENTRENOS[dia] || ENTRENOS['Domingo'];
+
+  let html = `
+    <div style="background:${entreno.color}15;border:1px solid ${entreno.color}33;border-radius:16px;padding:16px;margin-bottom:12px">
+      <div style="font-size:11px;color:${entreno.color};font-weight:700;letter-spacing:2px;margin-bottom:4px">HOY — ${dia.toUpperCase()}</div>
+      <div style="font-size:24px;font-weight:700;color:${entreno.color}">${entreno.tipo}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">FAE: ${entreno.fae}</div>
+    </div>`;
+
+  html += `<div class="card"><div class="card-title">Ejercicios en orden</div>`;
+  entreno.ejercicios.forEach((e,i)=>{
+    html += `<div class="exercise">
+      <div>
+        <div class="ex-name">${i+1}. ${e.nombre}</div>
+        <div class="ex-detail">${e.musculo}</div>
+      </div>
+      <div class="ex-badge">${e.series}</div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Semana completa
+  html += `<div class="card"><div class="card-title">Plan semana completa</div>`;
+  Object.entries(ENTRENOS).forEach(([d,e])=>{
+    const isHoy = d===dia;
+    html += `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+      <div style="width:80px;font-size:12px;color:${isHoy?e.color:'var(--muted)'};font-weight:${isHoy?'600':'400'}">${d}</div>
+      <div style="flex:1">
+        <div style="font-size:12px;font-weight:${isHoy?'600':'400'};color:${isHoy?'var(--text)':'var(--muted)'}">${e.tipo}</div>
+      </div>
+      ${isHoy?`<div style="width:8px;height:8px;border-radius:50%;background:${e.color};flex-shrink:0"></div>`:''}
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Tips
+  html += `<div class="card">
+    <div class="card-title">Reglas del gym</div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.8">
+      Descansa 90 seg entre series<br>
+      Última rep con esfuerzo real<br>
+      Anota el peso usado cada sesión<br>
+      Sube 2.5kg cuando domines las reps<br>
+      Ducha fría 2 min al terminar
+    </div>
+  </div>`;
+
+  document.getElementById('gym-content').innerHTML = html;
+}
+
+// ── RENDER NUTRICIÓN ─────────────────────────────────────
+function renderNutricion(){
+  const totalProt = COMIDAS.reduce((s,c)=>s+c.prot,0);
+  const totalKcal = COMIDAS.reduce((s,c)=>s+c.kcal,0);
+  const totalCarbs = COMIDAS.reduce((s,c)=>s+c.carbs,0);
+  const totalGrasa = COMIDAS.reduce((s,c)=>s+c.grasa,0);
+
+  let html = `
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-lbl">Calorías diarias</div>
+        <div class="metric-val" style="color:var(--orange)">${totalKcal}</div>
+        <div class="metric-sub">objetivo 2,600-2,800</div>
+      </div>
+      <div class="metric">
+        <div class="metric-lbl">Proteína total</div>
+        <div class="metric-val" style="color:var(--green)">${totalProt}g</div>
+        <div class="metric-sub">objetivo 150-160g</div>
+      </div>
+    </div>
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-lbl">Carbohidratos</div>
+        <div class="metric-val" style="color:var(--blue)">${totalCarbs}g</div>
+        <div class="metric-sub">energía muscular</div>
+      </div>
+      <div class="metric">
+        <div class="metric-lbl">Grasas</div>
+        <div class="metric-val" style="color:var(--purple)">${totalGrasa}g</div>
+        <div class="metric-sub">testosterona</div>
+      </div>
+    </div>`;
+
+  COMIDAS.forEach(c=>{
+    html += `<div class="meal-card">
+      <div class="meal-time">${c.hora}</div>
+      <div class="meal-name">${c.nombre}</div>
+      <div class="meal-detail">${c.items.join(' · ')}</div>
+      <div class="macro-row">
+        <div class="macro"><div class="macro-val" style="color:var(--orange)">${c.kcal}</div><div class="macro-lbl">kcal</div></div>
+        <div class="macro"><div class="macro-val" style="color:var(--green)">${c.prot}g</div><div class="macro-lbl">prot</div></div>
+        <div class="macro"><div class="macro-val" style="color:var(--blue)">${c.carbs}g</div><div class="macro-lbl">carbs</div></div>
+        <div class="macro"><div class="macro-val" style="color:var(--purple)">${c.grasa}g</div><div class="macro-lbl">grasa</div></div>
+      </div>
+    </div>`;
+  });
+
+  html += `<div class="card">
+    <div class="card-title">Suplemento clave</div>
+    <div class="exercise">
+      <div><div class="ex-name">Creatina monohidratada</div><div class="ex-detail">5g al día — en el batido nocturno</div></div>
+      <div class="ex-badge">$15-20/mes</div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px;padding:0 2px">El único suplemento con evidencia científica sólida. No es estimulante. Aumenta fuerza y recuperación muscular en 4-8 semanas.</div>
+  </div>`;
+
+  document.getElementById('nutri-content').innerHTML = html;
+}
+
+// ── RENDER FAE ────────────────────────────────────────────
+function renderFae(){
+  const hoy = new Date();
+  const convocatoria = new Date(2026, 10, 15);
+  const dias = Math.max(0, Math.round((convocatoria - hoy) / (1000*60*60*24)));
+
+  let html = `
+    <div class="card" style="border-left:3px solid var(--orange)">
+      <div class="card-title">Meta FAE</div>
+      <div class="big" style="color:var(--orange)">${dias}</div>
+      <div class="sub">días para la convocatoria · Noviembre 2026</div>
+      <div style="margin-top:10px;font-size:12px;color:var(--muted)">Oficial Especialista en Finanzas · Estatura 166cm ✅ · Edad 24 años ✅</div>
+    </div>`;
+
+  html += `<div class="card">
+    <div class="card-title">Mis resultados — actualiza aquí</div>`;
+
+  const keys = ['abd','flex','carrera','natacion'];
+  const labels = ['Abdominales (reps)','Flexiones (reps)','Carrera 2mi (min)','Natación 200m (min)'];
+  const mins = [35,25,18,5];
+  const excs = [55,45,14,3.5];
+  const colors = ['#F7931A','#2D8EFF','#00C97B','#8B5CF6'];
+
+  keys.forEach((k,i)=>{
+    const val = faeData[k] || 0;
+    const invertido = i>=2;
+    const pct = invertido
+      ? Math.min(100, Math.max(0, (mins[i]-val)/(mins[i]-excs[i])*100))
+      : Math.min(100, (val/excs[i])*100);
+    const aprobado = invertido ? val<=mins[i] && val>0 : val>=mins[i];
+    html += `<div class="fae-row">
+      <div style="flex:1">
+        <div class="fae-name">${labels[i]}</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:2px">min ${mins[i]} · exc ${excs[i]}</div>
+        <div class="prog-track" style="margin-top:6px">
+          <div class="prog-fill" style="width:${Math.round(pct)}%;background:${colors[i]}"></div>
+        </div>
+      </div>
+      <div style="margin-left:12px;text-align:center">
+        <input type="number" value="${val||''}" placeholder="0"
+          style="width:60px;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:6px;color:var(--text);font-size:14px;font-weight:600;text-align:center"
+          onchange="saveFae('${k}',this.value)">
+        <div style="font-size:9px;color:${aprobado?colors[i]:'var(--muted)'};margin-top:2px">${aprobado?'✓ APRUEBA':'pendiente'}</div>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Plan físico semanal FAE
+  html += `<div class="card">
+    <div class="card-title">Fase actual de entrenamiento</div>
+    <div style="background:var(--s2);border-radius:10px;padding:10px 12px;margin-bottom:8px">
+      <div style="font-size:12px;color:var(--orange);font-weight:600">Fase 1 — Base (Meses 1-2)</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.7">
+        Meta: 35 abdominales · 20 flexiones · 3km en 20min<br>
+        Cardio: 3 veces/semana 30min continuo<br>
+        Natación: 2 veces/semana 400m
+      </div>
+    </div>
+    <div style="background:var(--s2);border-radius:10px;padding:10px 12px">
+      <div style="font-size:12px;color:var(--blue);font-weight:600">Academia — Bloque actual</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.7">
+        Finanzas corporativas: VPN, TIR, valoración<br>
+        45 min al día · 4 horas/semana<br>
+        Recurso: CFA Level 1 + BCE.fin.ec
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('fae-content').innerHTML = html;
+}
+
+function saveFae(key, val){
+  faeData[key] = parseFloat(val)||0;
+  localStorage.setItem('fae_data', JSON.stringify(faeData));
+  renderFae();
+}
+
+// ── RENDER ALL ─────────────────────────────────────────────
+function renderPage(name){
+  if(name==='hoy') renderHoy();
+  else if(name==='gym') renderGym();
+  else if(name==='nutricion') renderNutricion();
+  else if(name==='fae') renderFae();
+}
+
+// Init
+renderHoy();
+</script>
+</body>
+</html>
