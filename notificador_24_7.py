@@ -1,26 +1,38 @@
 """
-╔══════════════════════════════════════════════════════════╗
-║     DAVID OS — Notificador 24/7 en la nube               ║
-║     Servidor: Render.com (free)                          ║
-║     Caller:   cron-job.org (free, cada minuto)           ║
-║     Destino:  ntfy.sh → teléfono + smartwatch            ║
-╚══════════════════════════════════════════════════════════╝
+DAVID OS — Servidor completo en la nube
+- Notificaciones 24/7 via ntfy.sh
+- App móvil PWA accesible desde celular y smartwatch
 """
 
-from flask import Flask, request, jsonify
-import requests
+from flask import Flask, request, jsonify, send_file, Response
+import requests, os, json
 from datetime import datetime
 
 app = Flask(__name__)
-
 NTFY_CANAL = "DavidOs"
 
-def enviar(titulo, mensaje, nivel="media"):
+def get_dia():
+    dias = ["Lunes","Martes","Miercoles","Jueves","Viernes","Sabado","Domingo"]
+    return dias[datetime.now().weekday()]
+
+def get_entreno():
+    entrenos = {
+        "Lunes":"EMPUJE — Press banca 4x8 | Press militar 4x8 | Fondos 3xfallo",
+        "Martes":"RESISTENCIA FAE — Carrera 30min | Abdominales FAE 3x1:30min",
+        "Miercoles":"JALONES — Dominadas 4x5+ | Remo barra 4x8 | Curl biceps 3x10",
+        "Jueves":"PIERNAS — Sentadilla 4x8 | Prensa 3x10 | Pantorrillas 4x15",
+        "Viernes":"EMPUJE+VELOCIDAD — Press inclinado 3x10 | Intervalos 200m x6",
+        "Sabado":"NATACION+MOVILIDAD — Nadar 400-600m | Movilidad | Barra 3x45seg",
+        "Domingo":"RECUPERACION — Caminata 30min | Estiramientos | Barra 3x30seg",
+    }
+    return entrenos.get(get_dia(), "Descanso activo")
+
+def enviar(titulo, mensaje, nivel="default"):
     config = {
-        "urgente":    {"priority": "urgent",  "tags": "rotating_light,loudspeaker"},
-        "alta":       {"priority": "high",    "tags": "bell"},
-        "media":      {"priority": "default", "tags": "spiral_notepad"},
-        "silenciosa": {"priority": "low",     "tags": "white_check_mark"},
+        "urgente": {"priority":"urgent","tags":"rotating_light"},
+        "alta":    {"priority":"high",  "tags":"bell"},
+        "media":   {"priority":"default","tags":"spiral_notepad"},
+        "silenciosa":{"priority":"low", "tags":"white_check_mark"},
     }
     cfg = config.get(nivel, config["media"])
     try:
@@ -40,94 +52,84 @@ def enviar(titulo, mensaje, nivel="media"):
         print(f"Error ntfy: {e}")
         return False
 
-def get_dia():
-    dias = ["Lunes","Martes","Miercoles","Jueves","Viernes","Sabado","Domingo"]
-    return dias[datetime.now().weekday()]
-
-def get_entreno():
-    entrenos = {
-        "Lunes": "Pecho + Triceps + Core — 45 min",
-        "Martes": "Cardio + Piernas + Resistencia — 40 min",
-        "Miercoles": "Espalda + Biceps + Postura — 45 min",
-        "Jueves": "Full Body HIIT — 30 min intenso",
-        "Viernes": "Hombros + Core + Fuerza — 45 min",
-        "Sabado": "Movilidad + Postura — 30 min",
-        "Domingo": "Recuperacion activa — camina 20 min",
-    }
-    return entrenos.get(get_dia(), "Descanso activo")
-
-def get_video():
-    videos = {
-        "Lunes": "ETF de la semana — explica 1 ETF de tu cartera en 60 seg",
-        "Martes": "Bitcoin — precio actual, tu estrategia DCA, DABIT",
-        "Miercoles": "Historia de vida — tu proceso desde Vilcabamba hacia el yate",
-        "Jueves": "Tip financiero — 60 segundos de valor puro",
-        "Viernes": "Filosofia + dinero — estoicismo aplicado a las finanzas",
-        "Sabado": "Behind the scenes — tu rutina, Vilcabamba, la vida real",
-        "Domingo": "Recap semanal — que aprendiste, que mejoraras",
-    }
-    return videos.get(get_dia(), "Contenido libre")
-
+# ── CALENDARIO DE NOTIFICACIONES ──────────────────────────
 CALENDARIO = {
-    "05:30": ("DESPERTADOR — Arriba David", "Sin snooze. Agua fria, luz natural. Hoy construyes el yate un dia mas.", "alta"),
-    "06:00": ("Activacion fisica", "Cuelgate de la barra 3x30 seg. Postura de poder 2 min. Tu cuerpo es tu primera inversion.", "media"),
-    "06:30": ("ENTRENO — Empieza ya", "Hoy: " + get_entreno() + ". Nada de excusas. El musculo se construye hoy.", "alta"),
-    "07:20": ("Proteina post-entreno", "Ventana anabolica: 40g proteina ahora. Huevos o batido. Tu cuerpo lo necesita.", "media"),
-    "07:30": ("Desayuno", "4 huevos + avena + banano. 600 kcal. Come despacio, sin pantallas.", "media"),
-    "08:00": ("Revisar ETFs — max 15 min", "Precios y dividendos en IBKR. $71/mes actuales meta $2,000/mes. No hagas cambios sin analisis.", "media"),
-    "08:15": ("BTC + DABIT", "Revisa precio BTC. Israel Pangay sigue en -23%, mantén comunicacion esta semana.", "media"),
-    "08:30": ("3 intenciones del dia", "Escribe en papel las 3 cosas mas importantes que haras hoy. Solo 3. Enfocate.", "media"),
-    "09:00": ("GRABAR VIDEO — Enciende el Infinix", "Tema hoy: " + get_video() + ". 60-90 seg. Primera toma es la buena. 670 seguidores esperan.", "alta"),
-    "10:00": ("Publicar + responder DMs", "Publica el video. Responde DMs en max 20 min. Engagement = alcance organico.", "media"),
-    "11:00": ("Duolingo Italiano", "20 min. No rompas la racha. Italiano = acceso al Mediterraneo desde tu yate.", "media"),
-    "12:00": ("Preparar llamadas", "3 llamadas hoy: 1 nuevo contacto, 1 seguimiento, 1 cierre potencial.", "media"),
-    "13:00": ("Almuerzo", "200g pollo/atun + arroz + aguacate. 700 kcal. Come presente, sin pantallas.", "media"),
-    "14:00": ("3 LLAMADAS — La venta es diaria", "Llama ahora. No manana. Cada no te acerca al si. Seguros + ETFs escalan.", "alta"),
-    "15:30": ("Plataforma educativa", "30 min en la plataforma de tu broker. Nuevos productos y certificaciones.", "media"),
-    "17:00": ("Habilidades sociales", "1 conversacion real hoy. Escucha mas de lo que hablas. La red es el activo.", "media"),
-    "18:30": ("Hidratacion + pre-cena", "2 vasos de agua. Prepara la cena. Cierra el dia con buena nutricion.", "media"),
-    "19:00": ("Cena ligera", "Proteina + vegetales antes de las 8pm. Menos carbos en la noche.", "media"),
-    "20:00": ("Lectura estoica", "20 min. Marco Aurelio, Epicteto o Seneca. Controla lo que puedes, suelta lo que no.", "media"),
-    "20:30": ("Revision del dia", "5 min: Cumpliste tus 3 intenciones? Que funciono? Que mejoraras manana?", "silenciosa"),
-    "21:00": ("DUTASTERIDE + MINOXIDIL — TOMAR AHORA", "MEDICACION OBLIGATORIA. Dutasteride + Minoxidil oral ahora mismo. Cada dia cuenta.", "urgente"),
-    "21:30": ("Sin pantallas", "Modo avion. El sueno profundo construye musculo y consolida lo aprendido.", "silenciosa"),
-    "22:00": ("A dormir", "7-8 horas. Manana 05:30 el dia vuelve a empezar. El yate se construye durmiendo bien.", "silenciosa"),
+    "05:30": ("Despertar — Arriba David",      "Sin snooze. Agua fria. Barra 3x30seg al levantarte.",                          "alta"),
+    "06:00": ("Desayuno ligero",                "2 huevos + fruta antes del gym. Come liviano.",                                "media"),
+    "06:50": ("Salir al gimnasio",              "15 min de traslado. Llegar a las 7:00.",                                       "alta"),
+    "07:00": ("ENTRENO — " + get_entreno()[:40],"Abre DAVID OS app para ver ejercicios. FAE + masa muscular.",                  "alta"),
+    "09:00": ("Ducha fria 2 min",               "Recuperacion + testosterona. Termina el entreno.",                             "media"),
+    "09:30": ("ETFs + BTC + DABIT",             "Max 20 min. Precios en IBKR. Estado DABIT. Israel Pangay pendiente.",          "media"),
+    "10:45": ("Preparate — almuerzo",           "Almuerzo con tu abuelo en 15 min. Post-entreno principal.",                    "media"),
+    "11:00": ("Almuerzo con abuelo",            "Doble proteina. Arroz con menestra. Aguacate. Come bien.",                     "alta"),
+    "12:30": ("Academia FAE 45 min",            "Finanzas, macro Ecuador o legislacion. Estudia el tema del bloque actual.",    "media"),
+    "13:30": ("Grabar video Instagram",         "Enciende el Infinix. Tema del dia. 60-90 seg. Primera toma es la buena.",     "alta"),
+    "14:30": ("3 LLAMADAS — La venta es diaria","Llama 3 prospectos ahora. Seguros + ETFs + DABIT. Cada no acerca al si.",    "alta"),
+    "15:30": ("Duolingo italiano 20 min",       "No rompas la racha. Italiano = Mediterraneo desde tu yate.",                  "media"),
+    "16:30": ("Merienda",                       "Tostadas + mantequilla de mani + banano. Sostenimiento.",                     "media"),
+    "17:00": ("Habilidad del dia",              "1 conversacion intencional nueva. Escucha mas de lo que hablas.",              "media"),
+    "17:30": ("Publicar video + DMs",           "Publica el video. Responde DMs en max 20 min.",                               "media"),
+    "18:45": ("Preparate — cena",               "Cena con tus abuelos en 15 min. Sin pantallas en la mesa.",                   "media"),
+    "19:00": ("Cena con abuelos",               "Proteina + vegetales. Come con ellos. Estos momentos no regresan.",           "silenciosa"),
+    "20:00": ("Lectura estoica 20 min",         "Marco Aurelio, Epicteto o Seneca. Controla lo que puedes.",                   "media"),
+    "20:30": ("Revision del dia",               "5 min: cumpliste tus 3 intenciones? Que mejoraras manana?",                   "silenciosa"),
+    "20:45": ("Creatina + proteina nocturna",   "5g creatina + batido leche + huevo. El musculo crece de noche.",              "media"),
+    "21:00": ("DUTASTERIDE + MINOXIDIL",        "MEDICACION OBLIGATORIA. Tomar AHORA. Cada dia cuenta para el tratamiento.",  "urgente"),
+    "21:30": ("Sin pantallas",                  "Modo avion. El sueno profundo construye musculo y consolida lo aprendido.",   "silenciosa"),
+    "22:00": ("A dormir",                       "7-8 horas. El musculo crece mientras duermes. Manana 05:30.",                 "silenciosa"),
 }
+
+# ── RUTAS ─────────────────────────────────────────────────
 
 @app.route("/")
 def index():
-    return jsonify({
-        "status": "DAVID OS Notificador activo",
-        "canal": NTFY_CANAL,
-        "hora_servidor": datetime.now().strftime("%H:%M"),
-        "dia": get_dia()
-    })
+    """Sirve la app móvil PWA"""
+    return send_file("david_os_app.html")
+
+@app.route("/app")
+def app_movil():
+    return send_file("david_os_app.html")
 
 @app.route("/tick")
 def tick():
+    """cron-job.org llama cada minuto"""
     ahora = datetime.now().strftime("%H:%M")
     if ahora in CALENDARIO:
         titulo, mensaje, nivel = CALENDARIO[ahora]
         exito = enviar(titulo, mensaje, nivel)
-        return jsonify({"hora": ahora, "enviado": exito, "titulo": titulo, "nivel": nivel})
-    return jsonify({"hora": ahora, "enviado": False, "mensaje": "Sin notificacion programada"})
+        return jsonify({"hora":ahora,"enviado":exito,"titulo":titulo,"nivel":nivel})
+    return jsonify({"hora":ahora,"enviado":False,"msg":"Sin notificacion"})
 
 @app.route("/prueba")
 def prueba():
+    dia = get_dia()
+    entreno = get_entreno()
     exito = enviar(
         "DAVID OS Nube activa",
-        f"Notificador 24/7 funcionando. Son las {datetime.now().strftime('%H:%M')} del {get_dia()}. Tu sistema nunca duerme.",
+        f"Sistema funcionando. {dia}: {entreno[:50]}. A construir el yate.",
         "alta"
     )
-    return jsonify({"enviado": exito})
+    return jsonify({"enviado":exito,"hora":datetime.now().strftime("%H:%M"),"dia":dia})
+
+@app.route("/status")
+def status():
+    return jsonify({
+        "status":"DAVID OS activo",
+        "hora":datetime.now().strftime("%H:%M"),
+        "dia":get_dia(),
+        "entreno_hoy":get_entreno(),
+        "canal_ntfy":NTFY_CANAL,
+        "notificaciones":len(CALENDARIO),
+        "app_movil":"https://david-os-notificador.onrender.com"
+    })
 
 @app.route("/meta_cumplida")
 def meta_cumplida():
-    meta = request.args.get("meta", "Meta")
-    completadas = request.args.get("completadas", "?")
-    total = request.args.get("total", "8")
-    exito = enviar(f"Meta cumplida {completadas}/{total}", f"{meta}. Cada meta suma hacia el yate.", "silenciosa")
-    return jsonify({"enviado": exito})
+    meta = request.args.get("meta","Meta")
+    comp = request.args.get("completadas","?")
+    total = request.args.get("total","8")
+    exito = enviar(f"Meta cumplida {comp}/{total}", f"{meta}. Cada meta suma hacia el yate.", "silenciosa")
+    return jsonify({"enviado":exito})
 
 if __name__ == "__main__":
     app.run(debug=True)
