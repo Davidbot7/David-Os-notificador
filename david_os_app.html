@@ -137,6 +137,16 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <div id="fae-content"></div>
 </div>
 
+<!-- METAS -->
+<div class="page" id="page-metas">
+  <div id="metas-content"></div>
+</div>
+
+<!-- LEARN -->
+<div class="page" id="page-learn">
+  <div id="learn-content"></div>
+</div>
+
 <!-- TAB BAR -->
 <div class="tabbar">
   <div class="tab active" onclick="goTab('hoy',this)">
@@ -154,6 +164,14 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <div class="tab" onclick="goTab('fae',this)">
     <div class="tab-icon">◆</div>
     <div class="tab-label">FAE</div>
+  </div>
+  <div class="tab" onclick="goTab('metas',this)">
+    <div class="tab-icon">✓</div>
+    <div class="tab-label">Metas</div>
+  </div>
+  <div class="tab" onclick="goTab('learn',this)">
+    <div class="tab-icon">◐</div>
+    <div class="tab-label">Aprender</div>
   </div>
 </div>
 
@@ -246,6 +264,8 @@ let faeData = JSON.parse(localStorage.getItem('fae_data') || '{"abd":0,"flex":0,
 
 // ── TABS ──────────────────────────────────────────────────
 function goTab(name, el){
+  if(name==='metas') renderMetas();
+  if(name==='learn') renderLearn();
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   document.getElementById('page-'+name).classList.add('active');
@@ -525,10 +545,551 @@ function renderPage(name){
   else if(name==='gym') renderGym();
   else if(name==='nutricion') renderNutricion();
   else if(name==='fae') renderFae();
+  else if(name==='metas') renderMetas();
+  else if(name==='learn') renderLearn();
+}
+
+// ── METAS DEL DÍA ────────────────────────────────────────
+const METAS_DIA = [
+  {id:'m1', icon:'💪', nombre:'Gimnasio completado', cat:'FAE Físico'},
+  {id:'m2', icon:'🙆', nombre:'Barra 3x30seg (postura)', cat:'FAE Físico'},
+  {id:'m3', icon:'🏃', nombre:'Cardio / Carrera FAE', cat:'FAE Físico'},
+  {id:'m4', icon:'🎖️', nombre:'Academia FAE 45min', cat:'FAE Académico'},
+  {id:'m5', icon:'🍳', nombre:'Desayuno proteico (2+ huevos)', cat:'Nutrición'},
+  {id:'m6', icon:'🍽️', nombre:'Almuerzo con abuelo', cat:'Nutrición'},
+  {id:'m7', icon:'🥜', nombre:'Merienda (maní + banano)', cat:'Nutrición'},
+  {id:'m8', icon:'🥛', nombre:'Batido nocturno + creatina', cat:'Nutrición'},
+  {id:'m9', icon:'📞', nombre:'3 llamadas a prospectos', cat:'Negocios'},
+  {id:'m10', icon:'🎬', nombre:'Video grabado y publicado', cat:'Negocios'},
+  {id:'m11', icon:'📊', nombre:'ETFs + BTC + DABIT revisados', cat:'Negocios'},
+  {id:'m12', icon:'🇮🇹', nombre:'Duolingo italiano 20 min', cat:'Aprendizaje'},
+  {id:'m13', icon:'💊', nombre:'Dutasteride + Minoxidil 21:00', cat:'Salud'},
+  {id:'m14', icon:'📓', nombre:'Diario + revisión del día', cat:'Reflexión'},
+  {id:'m15', icon:'📚', nombre:'Lectura estoica 20 min', cat:'Filosofía'},
+];
+
+const COMIDAS_LOG = [
+  {id:'c1', nombre:'Desayuno', emoji:'🍳', detalle:'2 huevos + fruta'},
+  {id:'c2', nombre:'Almuerzo', emoji:'🍽️', detalle:'Pollo/atún + arroz + menestra + aguacate'},
+  {id:'c3', nombre:'Merienda', emoji:'🥜', detalle:'Tostadas + maní + banano'},
+  {id:'c4', nombre:'Cena', emoji:'🌙', detalle:'Proteína + vegetales'},
+  {id:'c5', nombre:'Batido nocturno', emoji:'🥛', detalle:'Leche + huevo + creatina 5g'},
+];
+
+function getMetasHoy(){
+  const key = 'metas_'+new Date().toISOString().split('T')[0];
+  return JSON.parse(localStorage.getItem(key)||'{}');
+}
+function saveMetaHoy(id, val){
+  const key = 'metas_'+new Date().toISOString().split('T')[0];
+  const data = getMetasHoy();
+  data[id] = val;
+  localStorage.setItem(key, JSON.stringify(data));
+}
+function getComidasHoy(){
+  const key = 'comidas_'+new Date().toISOString().split('T')[0];
+  return JSON.parse(localStorage.getItem(key)||'{}');
+}
+function saveComidaHoy(id, val){
+  const key = 'comidas_'+new Date().toISOString().split('T')[0];
+  const data = getComidasHoy();
+  data[id] = val;
+  localStorage.setItem(key, JSON.stringify(data));
+}
+
+function toggleMeta(id){
+  const data = getMetasHoy();
+  const newVal = !data[id];
+  saveMetaHoy(id, newVal);
+  renderMetas();
+  // Notificar al smartwatch via ntfy
+  if(newVal){
+    const meta = METAS_DIA.find(m=>m.id===id);
+    const completadas = Object.values(getMetasHoy()).filter(Boolean).length;
+    fetch(`https://ntfy.sh/DavidOs`, {
+      method:'POST',
+      headers:{'Title':'Meta cumplida '+completadas+'/'+METAS_DIA.length,'Priority':'low','Tags':'white_check_mark','Content-Type':'text/plain; charset=utf-8'},
+      body: (meta?meta.nombre:'Meta')+'. '+completadas+' de '+METAS_DIA.length+' hoy. Sigue.'
+    }).catch(()=>{});
+  }
+}
+
+function toggleComida(id){
+  const data = getComidasHoy();
+  const newVal = !data[id];
+  saveComidaHoy(id, newVal);
+  renderMetas();
+  // Notificar confirmación de comida
+  if(newVal){
+    const comida = COMIDAS_LOG.find(c=>c.id===id);
+    const completadas = Object.values(getComidasHoy()).filter(Boolean).length;
+    fetch(`https://ntfy.sh/DavidOs`, {
+      method:'POST',
+      headers:{'Title':comida.emoji+' '+comida.nombre+' registrado','Priority':'min','Tags':'fork_and_knife','Content-Type':'text/plain; charset=utf-8'},
+      body: comida.detalle+'. '+completadas+' de 5 comidas hoy. Proteina en camino.'
+    }).catch(()=>{});
+  }
+}
+
+function renderMetas(){
+  const metasData = getMetasHoy();
+  const comidasData = getComidasHoy();
+  const completadas = Object.values(metasData).filter(Boolean).length;
+  const comidasComp = Object.values(comidasData).filter(Boolean).length;
+  const total = METAS_DIA.length;
+  const pct = Math.round(completadas/total*100);
+
+  // Group by category
+  const cats = {};
+  METAS_DIA.forEach(m=>{
+    if(!cats[m.cat]) cats[m.cat]=[];
+    cats[m.cat].push(m);
+  });
+
+  let html = `
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-lbl">Metas del día</div>
+        <div class="metric-val" style="color:var(--orange)">${completadas}/${total}</div>
+        <div class="metric-sub">${pct}% completado</div>
+      </div>
+      <div class="metric">
+        <div class="metric-lbl">Comidas registradas</div>
+        <div class="metric-val" style="color:var(--green)">${comidasComp}/5</div>
+        <div class="metric-sub">nutrición del día</div>
+      </div>
+    </div>
+    <div class="card" style="padding:12px 16px;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:6px">
+        <span>Progreso</span><span>${pct}%</span>
+      </div>
+      <div style="height:8px;background:var(--border);border-radius:10px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:var(--orange);border-radius:10px;transition:width .4s"></div>
+      </div>
+    </div>`;
+
+  // Comidas log
+  html += `<div class="card">
+    <div class="card-title">Registro de comidas — toca para marcar</div>`;
+  COMIDAS_LOG.forEach(c=>{
+    const done = comidasData[c.id];
+    html += `<div onclick="toggleComida('${c.id}')" style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer;${done?'opacity:0.7':''}">
+      <div style="width:28px;height:28px;border-radius:8px;background:${done?'var(--green)':'var(--border)'};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">
+        ${done?'✓':c.emoji}
+      </div>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:500;${done?'text-decoration:line-through;color:var(--muted)':''}">${c.nombre}</div>
+        <div style="font-size:11px;color:var(--muted)">${c.detalle}</div>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Metas por categoría
+  Object.entries(cats).forEach(([cat, metas])=>{
+    const catColors = {
+      'FAE Físico':'#F7931A','FAE Académico':'#8B5CF6','Nutrición':'#00C97B',
+      'Negocios':'#2D8EFF','Aprendizaje':'#2D8EFF','Salud':'#FF4757','Reflexión':'#4A6580','Filosofía':'#4A6580'
+    };
+    const color = catColors[cat]||'var(--orange)';
+    html += `<div class="card">
+      <div class="card-title" style="color:${color}">${cat}</div>`;
+    metas.forEach(m=>{
+      const done = metasData[m.id];
+      html += `<div onclick="toggleMeta('${m.id}')" style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer;${done?'opacity:0.6':''}">
+        <div style="width:26px;height:26px;border-radius:6px;border:2px solid ${done?color:'var(--muted)'};background:${done?color:'transparent'};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;color:white;transition:all .2s">
+          ${done?'✓':''}
+        </div>
+        <div style="flex:1">
+          <div style="font-size:13px;${done?'text-decoration:line-through;color:var(--muted)':'font-weight:500'}">${m.icon} ${m.nombre}</div>
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+
+  // Reset button
+  html += `<div style="text-align:center;padding:10px 0;margin-bottom:1rem">
+    <button onclick="resetMetas()" style="font-size:11px;color:var(--muted);background:none;border:0.5px solid var(--border);padding:6px 16px;border-radius:20px;cursor:pointer">Resetear día</button>
+  </div>`;
+
+  document.getElementById('metas-content').innerHTML = html;
+}
+
+function resetMetas(){
+  const key = 'metas_'+new Date().toISOString().split('T')[0];
+  const keyC = 'comidas_'+new Date().toISOString().split('T')[0];
+  localStorage.removeItem(key);
+  localStorage.removeItem(keyC);
+  renderMetas();
+}
+
+
+// ══════════════════════════════════════════════════════════
+// MÓDULO DE APRENDIZAJE COMPLETO
+// ══════════════════════════════════════════════════════════
+
+// ── ITALIANO + INGLÉS FINANCIERO ─────────────────────────
+const FRASES_IDIOMAS = [
+  {it:"Quanto costa?", en:"How much does it cost?", es:"¿Cuánto cuesta?", cat:"italiano"},
+  {it:"Vorrei aprire un conto", en:"I would like to open an account", es:"Quisiera abrir una cuenta", cat:"italiano"},
+  {it:"Qual è il tasso di interesse?", en:"What is the interest rate?", es:"¿Cuál es la tasa de interés?", cat:"italiano"},
+  {it:"Posso investire in ETF?", en:"Can I invest in ETFs?", es:"¿Puedo invertir en ETFs?", cat:"italiano"},
+  {it:"Il mercato è in rialzo", en:"The market is rising", es:"El mercado está subiendo", cat:"italiano"},
+  {it:"Diversificazione del portafoglio", en:"Portfolio diversification", es:"Diversificación de portafolio", cat:"italiano"},
+  {it:"Rendimento annuo", en:"Annual return", es:"Rendimiento anual", cat:"italiano"},
+  {it:"Gestione del rischio", en:"Risk management", es:"Gestión de riesgo", cat:"italiano"},
+  {it:"Dove si trova la banca?", en:"Where is the bank?", es:"¿Dónde está el banco?", cat:"italiano"},
+  {it:"Buongiorno, come posso aiutarla?", en:"Good morning, how can I help you?", es:"Buenos días, ¿cómo puedo ayudarle?", cat:"italiano"},
+  {it:"Dividend yield", en:"Dividend yield", es:"Rendimiento por dividendos", cat:"ingles_financiero"},
+  {it:"Bull market", en:"Bull market", es:"Mercado alcista", cat:"ingles_financiero"},
+  {it:"Bear market", en:"Bear market", es:"Mercado bajista", cat:"ingles_financiero"},
+  {it:"Compound interest", en:"Compound interest", es:"Interés compuesto", cat:"ingles_financiero"},
+  {it:"Asset allocation", en:"Asset allocation", es:"Asignación de activos", cat:"ingles_financiero"},
+  {it:"Net asset value", en:"Net asset value", es:"Valor neto de activos", cat:"ingles_financiero"},
+  {it:"Dollar cost averaging", en:"Dollar cost averaging", es:"Promedio de costo en dólares (DCA)", cat:"ingles_financiero"},
+  {it:"Expense ratio", en:"Expense ratio", es:"Ratio de gastos del fondo", cat:"ingles_financiero"},
+];
+
+// ── CFA LEVEL 1 FLASHCARDS ────────────────────────────────
+const CFA_FLASHCARDS = [
+  {q:"¿Qué es el VPN (Valor Presente Neto)?", a:"Es la suma de los flujos de caja futuros descontados al presente menos la inversión inicial. VPN > 0 = proyecto rentable.", tema:"Finanzas corporativas"},
+  {q:"¿Qué es la TIR?", a:"Tasa Interna de Retorno: la tasa de descuento que hace que el VPN sea igual a cero. Si TIR > costo de capital, el proyecto es aceptable.", tema:"Finanzas corporativas"},
+  {q:"¿Diferencia entre acciones y bonos?", a:"Acciones = propiedad parcial de empresa, retorno variable. Bonos = deuda, retorno fijo periódico (cupón) + devolución del principal.", tema:"Renta variable vs fija"},
+  {q:"¿Qué es un ETF?", a:"Exchange-Traded Fund: fondo que sigue un índice y se negocia en bolsa como una acción. Bajo costo, diversificado, líquido.", tema:"Inversiones"},
+  {q:"¿Qué mide el ratio P/E?", a:"Price-to-Earnings: precio de la acción dividido entre la ganancia por acción. Indica cuánto pagan los inversores por cada dólar de ganancias.", tema:"Análisis fundamental"},
+  {q:"¿Qué es la diversificación?", a:"Estrategia de distribuir inversiones en distintos activos no correlacionados para reducir el riesgo sin sacrificar retorno esperado.", tema:"Gestión de portafolios"},
+  {q:"¿Qué es el riesgo sistemático?", a:"Riesgo de mercado que afecta a todos los activos (inflación, guerra, recesión). No se puede eliminar con diversificación.", tema:"Riesgo"},
+  {q:"¿Qué es el riesgo no sistemático?", a:"Riesgo específico de una empresa o sector. SÍ se puede eliminar diversificando el portafolio.", tema:"Riesgo"},
+  {q:"¿Qué es el CAPM?", a:"Capital Asset Pricing Model: modelo que calcula el retorno esperado de un activo según su riesgo sistemático (beta) vs el mercado.", tema:"Valoración"},
+  {q:"¿Qué es la beta de una acción?", a:"Mide la sensibilidad de una acción al movimiento del mercado. Beta=1: igual al mercado. Beta>1: más volátil. Beta<1: menos volátil.", tema:"Riesgo"},
+  {q:"¿Qué es el yield to maturity de un bono?", a:"La tasa de retorno total que obtiene un inversor si mantiene el bono hasta su vencimiento, considerando precio actual y cupones.", tema:"Renta fija"},
+  {q:"¿Diferencia entre mercado primario y secundario?", a:"Primario: empresas emiten nuevos valores (IPO). Secundario: inversores compran/venden valores ya emitidos (bolsa).", tema:"Mercados"},
+  {q:"¿Qué es la inflación y cómo afecta inversiones?", a:"Aumento sostenido de precios que reduce el poder adquisitivo. Reduce el retorno real de inversiones de renta fija.", tema:"Macroeconomía"},
+  {q:"¿Qué es el free cash flow?", a:"Flujo de caja libre: dinero que genera una empresa después de capex. Indica capacidad real de pagar deudas y dividendos.", tema:"Finanzas corporativas"},
+  {q:"¿Qué es el EBITDA?", a:"Earnings Before Interest, Taxes, Depreciation & Amortization. Proxy del flujo operativo de una empresa antes de decisiones financieras.", tema:"Análisis fundamental"},
+];
+
+// ── VOCABULARIO FINANCIERO ECUADOR ────────────────────────
+const VOCAB_ECUADOR = [
+  {term:"SEPS", def:"Superintendencia de Economía Popular y Solidaria. Regula cooperativas de ahorro y crédito en Ecuador.", uso:"Los clientes de cooperativas están bajo la SEPS, no la Superbancos."},
+  {term:"BIESS", def:"Banco del Instituto Ecuatoriano de Seguridad Social. Banco público que otorga créditos a afiliados al IESS.", uso:"Para clientes empleados, el BIESS tiene las tasas más bajas del mercado."},
+  {term:"BCE", def:"Banco Central del Ecuador. Emite estadísticas, regula el sistema financiero en economía dolarizada.", uso:"Consulta BCE.fin.ec para datos macro que necesitas en el examen FAE."},
+  {term:"RISE", def:"Régimen Impositivo Simplificado Ecuatoriano. Para pequeños negocios con ingresos menores a $60,000/año.", uso:"Artesanos como tus abuelos pueden estar bajo el RISE."},
+  {term:"RIMPE", def:"Régimen Impositivo para Microempresas. Para negocios con hasta $300,000 de ingresos. Tú eres RIMPE.", uso:"Como broker independiente eres RIMPE Negocio Popular con 0% impuesto hasta $5,000."},
+  {term:"Mandato de inversión", def:"Contrato donde el cliente autoriza al gestor a invertir en su nombre. Base legal de DABIT.", uso:"DABIT opera bajo mandato de inversión, no como captación de depósitos."},
+  {term:"Póliza VUL", def:"Variable Universal Life: seguro de vida con componente de inversión. Una de tus principales líneas de producto.", uso:"El cliente paga prima, parte va a seguro y parte a un fondo de inversión."},
+  {term:"SOAT", def:"Seguro Obligatorio de Accidentes de Tránsito. Obligatorio para todos los vehículos en Ecuador.", uso:"Cada auto en tu flota de leasing necesita SOAT vigente."},
+  {term:"Superbancos", def:"Superintendencia de Bancos del Ecuador. Regula bancos privados y cooperativas grandes.", uso:"Los ETFs en IBKR están fuera de la jurisdicción de Superbancos."},
+  {term:"NAV", def:"Net Asset Value o Valor Neto de Activos. Precio por unidad de un fondo de inversión.", uso:"En DABIT, el NAV es el valor actual de los BTC por participante."},
+  {term:"DCA", def:"Dollar Cost Averaging. Invertir montos fijos periódicamente sin importar el precio.", uso:"Tu estrategia de $30/mes en Bitcoin es DCA puro."},
+  {term:"Fee de gestión", def:"Comisión que cobra el gestor de fondos sobre el AUM. Tu fuente de ingreso en DABIT.", uso:"2% anual sobre $17,296 = $346/año en fees de gestión para ti."},
+];
+
+// ── MACROECONOMÍA ECUADOR (preguntas FAE) ─────────────────
+const MACRO_QUIZ = [
+  {p:"¿En qué año Ecuador adoptó el dólar como moneda oficial?", ops:["1998","2000","2002","1995"], r:1, exp:"Ecuador dolarizó su economía en el año 2000 bajo la presidencia de Jamil Mahuad, tras una severa crisis bancaria."},
+  {p:"¿Cuál es la principal fuente de ingresos del Estado ecuatoriano?", ops:["Turismo","Exportación de banano","Petróleo e impuestos","Remesas"], r:2, exp:"El petróleo y los impuestos (especialmente IVA e impuesto a la renta) son las principales fuentes de ingresos fiscales."},
+  {p:"¿Qué institución regula la política monetaria en Ecuador dolarizado?", ops:["BCE","Superbancos","FMI","Ministerio de Finanzas"], r:0, exp:"El Banco Central del Ecuador regula la política monetaria, aunque sin poder emitir moneda al estar dolarizados."},
+  {p:"¿Qué es el PIB?", ops:["Precio Interno del Barril","Producto Interno Bruto","Presupuesto Institucional Base","Programa de Inversión en Bonos"], r:1, exp:"El Producto Interno Bruto mide el valor total de bienes y servicios producidos en un país durante un período."},
+  {p:"¿Cuál es la tasa de IVA vigente en Ecuador en 2026?", ops:["12%","14%","15%","10%"], r:2, exp:"El IVA en Ecuador es del 15% desde 2024, subió del 12% anterior para financiar la seguridad pública."},
+  {p:"¿Qué significa que Ecuador sea una economía dolarizada?", ops:["Usa el dólar pero puede emitir más","No puede devaluar su moneda ni emitir dinero","Depende del FMI para todo","Tiene reservas de oro en dólares"], r:1, exp:"Al no tener moneda propia, Ecuador no puede devaluar ni emitir dinero. La política monetaria está limitada."},
+  {p:"¿Cuál es el principal destino de exportación de Ecuador?", ops:["China y USA","Europa y Colombia","Perú y Chile","Brasil y México"], r:0, exp:"China y Estados Unidos son los principales destinos de las exportaciones ecuatorianas, especialmente petróleo y banano."},
+  {p:"¿Qué es la balanza comercial?", ops:["Balance del banco central","Diferencia entre exportaciones e importaciones","Deuda externa total","Reservas internacionales"], r:1, exp:"La balanza comercial es la diferencia entre lo que un país exporta e importa. Si exporta más, es superávit comercial."},
+];
+
+// ── FRASES ESTOICAS ───────────────────────────────────────
+const ESTOICAS = [
+  {cita:"No busques que los acontecimientos sucedan como deseas, sino desea que los acontecimientos sucedan como son, y tendrás una vida tranquila.", autor:"Epicteto", reflexion:"¿En qué área de tu vida estás luchando contra algo que no puedes controlar?"},
+  {cita:"El obstáculo en el camino se convierte en el camino. Nunca olvides que dentro de cada obstáculo está la oportunidad de mejorar nuestra condición.", autor:"Marco Aurelio", reflexion:"¿Qué obstáculo actual en tus negocios o FAE puedes transformar en una ventaja?"},
+  {cita:"Pierde este día en dejar de actuar, y el mañana puede ser reclamado por el destino.", autor:"Marco Aurelio", reflexion:"¿Qué acción concreta has postergado esta semana que puedes hacer hoy?"},
+  {cita:"Riqueza es la capacidad de experimentar plenamente la vida.", autor:"Thoreau", reflexion:"¿Estás construyendo riqueza solo en dinero o también en experiencias y relaciones?"},
+  {cita:"No es que tengamos poco tiempo, sino que desperdiciamos mucho.", autor:"Séneca", reflexion:"¿En qué hora del día pierdes más tiempo sin generar valor?"},
+  {cita:"El hombre que se mueve con la marea no tiene que remar.", autor:"Epicteto", reflexion:"¿Estás trabajando con o contra las tendencias del mercado en tus inversiones?"},
+  {cita:"Comienza donde estás, usa lo que tienes, haz lo que puedes.", autor:"Arthur Ashe", reflexion:"¿Estás esperando el momento perfecto para algo que ya podrías empezar hoy?"},
+  {cita:"La disciplina es el puente entre las metas y los logros.", autor:"Jim Rohn", reflexion:"¿Cuál es el hábito diario que más impacto tendría en tu camino al yate si lo hicieras sin fallar?"},
+];
+
+// ── DIARIO PERSONAL ───────────────────────────────────────
+function getDiario(){
+  const key = 'diario_'+new Date().toISOString().split('T')[0];
+  return localStorage.getItem(key)||'';
+}
+function saveDiario(texto){
+  const key = 'diario_'+new Date().toISOString().split('T')[0];
+  localStorage.setItem(key, texto);
+}
+function getDiarioHistorial(){
+  const entries = [];
+  for(let i=0;i<7;i++){
+    const d = new Date();
+    d.setDate(d.getDate()-i);
+    const key = 'diario_'+d.toISOString().split('T')[0];
+    const txt = localStorage.getItem(key);
+    if(txt) entries.push({fecha:d.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'short'}), texto:txt});
+  }
+  return entries;
+}
+
+// ── ESTADO DE APRENDIZAJE ─────────────────────────────────
+let learnState = {
+  section: 'menu',
+  cfaIdx: 0,
+  cfaFlipped: false,
+  idiomIdx: 0,
+  idiomFlipped: false,
+  vocabIdx: 0,
+  macroIdx: 0,
+  macroSelected: null,
+  estoicaIdx: new Date().getDay(),
+  diarioMode: 'hoy',
+};
+
+function renderLearn(){
+  const s = learnState;
+  if(s.section==='menu') renderLearnMenu();
+  else if(s.section==='cfa') renderCFA();
+  else if(s.section==='idiomas') renderIdiomas();
+  else if(s.section==='vocab') renderVocab();
+  else if(s.section==='macro') renderMacro();
+  else if(s.section==='estoico') renderEstoico();
+  else if(s.section==='diario') renderDiario();
+}
+
+function renderLearnMenu(){
+  const today = new Date().toISOString().split('T')[0];
+  const cfaDone = localStorage.getItem('cfa_done_'+today)||0;
+  const idiomDone = localStorage.getItem('idiom_done_'+today)||0;
+  const diarioHoy = getDiario();
+
+  const modules = [
+    {key:'cfa',     icon:'📈', name:'CFA Level 1',           sub:'Flashcards · '+CFA_FLASHCARDS.length+' tarjetas', color:'#F7931A', done:cfaDone+' vistas hoy'},
+    {key:'idiomas', icon:'🌍', name:'Italiano + Inglés',      sub:'Frases del día · '+FRASES_IDIOMAS.length+' frases', color:'#2D8EFF', done:idiomDone+' hoy'},
+    {key:'vocab',   icon:'📚', name:'Vocabulario Ecuador',    sub:'Términos broker y DABIT · '+VOCAB_ECUADOR.length+' términos', color:'#8B5CF6', done:''},
+    {key:'macro',   icon:'🏛️', name:'Macro Ecuador — FAE',   sub:'Quiz de práctica · '+MACRO_QUIZ.length+' preguntas', color:'#00C97B', done:''},
+    {key:'estoico', icon:'⚡', name:'Filosofía estoica',      sub:'Cita del día + reflexión', color:'#BA7517', done:''},
+    {key:'diario',  icon:'📓', name:'Diario personal',        sub:diarioHoy?'Entrada de hoy guardada':'Sin entrada hoy', color:'#4A6580', done:''},
+  ];
+
+  let html = `<div class="card" style="margin-bottom:12px;border-left:3px solid var(--orange)">
+    <div class="card-title">Centro de aprendizaje</div>
+    <div style="font-size:12px;color:var(--muted)">Estudio diario · FAE + CFA + Idiomas + Reflexión</div>
+  </div>`;
+
+  modules.forEach(m=>{
+    html += `<div onclick="learnState.section='${m.key}';renderLearn()" style="background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:10px;cursor:pointer;display:flex;align-items:center;gap:14px">
+      <div style="width:44px;height:44px;border-radius:12px;background:${m.color}20;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${m.icon}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:14px;font-weight:500">${m.name}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${m.sub}</div>
+        ${m.done?`<div style="font-size:10px;color:${m.color};margin-top:3px">${m.done}</div>`:''}
+      </div>
+      <div style="color:var(--muted);font-size:18px">›</div>
+    </div>`;
+  });
+  document.getElementById('learn-content').innerHTML = html;
+}
+
+function backBtn(){
+  return `<div onclick="learnState.section='menu';renderLearn()" style="display:flex;align-items:center;gap:6px;color:var(--orange);font-size:13px;font-weight:500;cursor:pointer;margin-bottom:16px">‹ Volver</div>`;
+}
+
+// CFA FLASHCARDS
+function renderCFA(){
+  const card = CFA_FLASHCARDS[learnState.cfaIdx];
+  const total = CFA_FLASHCARDS.length;
+  const flipped = learnState.cfaFlipped;
+  const today = new Date().toISOString().split('T')[0];
+  let done = +localStorage.getItem('cfa_done_'+today)||0;
+
+  let html = backBtn();
+  html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div style="font-size:12px;color:var(--muted)">CFA Level 1 — ${card.tema}</div>
+    <div style="font-size:12px;color:var(--orange);font-weight:600">${learnState.cfaIdx+1}/${total}</div>
+  </div>`;
+
+  // Progress bar
+  html += `<div style="height:4px;background:var(--border);border-radius:10px;margin-bottom:16px;overflow:hidden">
+    <div style="height:100%;width:${Math.round((learnState.cfaIdx+1)/total*100)}%;background:var(--orange);border-radius:10px"></div>
+  </div>`;
+
+  // Card
+  html += `<div onclick="learnState.cfaFlipped=!learnState.cfaFlipped;renderLearn()" style="background:var(--s1);border:1px solid ${flipped?'var(--green)':'var(--border)'};border-radius:20px;padding:28px 20px;min-height:200px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin-bottom:16px">
+    <div style="font-size:10px;color:${flipped?'var(--green)':'var(--orange)'};letter-spacing:2px;margin-bottom:12px">${flipped?'RESPUESTA':'PREGUNTA — toca para ver respuesta'}</div>
+    <div style="font-size:${flipped?'13px':'15px'};line-height:1.6;color:var(--text)">${flipped?card.a:card.q}</div>
+  </div>`;
+
+  html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <button onclick="learnState.cfaIdx=Math.max(0,learnState.cfaIdx-1);learnState.cfaFlipped=false;renderLearn()" style="padding:12px;border-radius:12px;font-size:13px;font-weight:500">‹ Anterior</button>
+    <button onclick="learnState.cfaIdx=(learnState.cfaIdx+1)%${total};learnState.cfaFlipped=false;localStorage.setItem('cfa_done_'+'${today}',${done+1});renderLearn()" style="padding:12px;border-radius:12px;font-size:13px;font-weight:500;color:var(--orange)">Siguiente ›</button>
+  </div>
+  <div style="text-align:center;margin-top:10px;font-size:11px;color:var(--muted)">${done} tarjetas vistas hoy</div>`;
+
+  document.getElementById('learn-content').innerHTML = html;
+}
+
+// IDIOMAS
+function renderIdiomas(){
+  const frase = FRASES_IDIOMAS[learnState.idiomIdx];
+  const total = FRASES_IDIOMAS.length;
+  const flipped = learnState.idiomFlipped;
+  const esItaliano = frase.cat==='italiano';
+  const color = esItaliano?'#2D8EFF':'#00C97B';
+  const today = new Date().toISOString().split('T')[0];
+
+  let html = backBtn();
+  html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div style="background:${color}20;color:${color};padding:3px 12px;border-radius:20px;font-size:11px;font-weight:600">${esItaliano?'ITALIANO':'INGLÉS FINANCIERO'}</div>
+    <div style="font-size:12px;color:var(--muted)">${learnState.idiomIdx+1}/${total}</div>
+  </div>`;
+
+  html += `<div onclick="learnState.idiomFlipped=!learnState.idiomFlipped;renderLearn()" style="background:var(--s1);border:1px solid ${flipped?color:'var(--border)'};border-radius:20px;padding:28px 20px;min-height:180px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin-bottom:16px">
+    <div style="font-size:10px;color:${color};letter-spacing:2px;margin-bottom:16px">${flipped?'ESPAÑOL':'EN '+( esItaliano?'ITALIANO':'INGLÉS')+' — toca para traducir'}</div>
+    <div style="font-size:18px;font-weight:500;margin-bottom:8px">${flipped?frase.es:(esItaliano?frase.it:frase.en)}</div>
+    ${flipped?`<div style="font-size:13px;color:var(--muted)">${esItaliano?frase.it:frase.en}</div>`:''}
+  </div>`;
+
+  html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <button onclick="learnState.idiomIdx=Math.max(0,learnState.idiomIdx-1);learnState.idiomFlipped=false;renderLearn()" style="padding:12px;border-radius:12px;font-size:13px">‹ Anterior</button>
+    <button onclick="learnState.idiomIdx=(learnState.idiomIdx+1)%${total};learnState.idiomFlipped=false;localStorage.setItem('idiom_done_'+'${today}',learnState.idiomIdx+1);renderLearn()" style="padding:12px;border-radius:12px;font-size:13px;color:${color}">Siguiente ›</button>
+  </div>`;
+
+  document.getElementById('learn-content').innerHTML = html;
+}
+
+// VOCABULARIO ECUADOR
+function renderVocab(){
+  const term = VOCAB_ECUADOR[learnState.vocabIdx];
+  const total = VOCAB_ECUADOR.length;
+
+  let html = backBtn();
+  html += `<div style="font-size:12px;color:var(--muted);margin-bottom:12px;text-align:right">${learnState.vocabIdx+1}/${total}</div>`;
+
+  html += `<div style="background:var(--s1);border:1px solid var(--border);border-radius:20px;padding:24px 20px;margin-bottom:12px">
+    <div style="font-size:10px;color:var(--purple);letter-spacing:2px;margin-bottom:10px">TÉRMINO</div>
+    <div style="font-size:24px;font-weight:700;color:var(--text);margin-bottom:16px">${term.term}</div>
+    <div style="height:1px;background:var(--border);margin-bottom:16px"></div>
+    <div style="font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:8px">DEFINICIÓN</div>
+    <div style="font-size:13px;line-height:1.6;color:var(--text);margin-bottom:16px">${term.def}</div>
+    <div style="background:rgba(139,92,246,.1);border-radius:10px;padding:10px 12px">
+      <div style="font-size:10px;color:var(--purple);margin-bottom:4px">USO PRÁCTICO</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5">${term.uso}</div>
+    </div>
+  </div>`;
+
+  html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <button onclick="learnState.vocabIdx=Math.max(0,learnState.vocabIdx-1);renderLearn()" style="padding:12px;border-radius:12px;font-size:13px">‹ Anterior</button>
+    <button onclick="learnState.vocabIdx=(learnState.vocabIdx+1)%${total};renderLearn()" style="padding:12px;border-radius:12px;font-size:13px;color:var(--purple)">Siguiente ›</button>
+  </div>`;
+
+  document.getElementById('learn-content').innerHTML = html;
+}
+
+// MACRO QUIZ
+function renderMacro(){
+  const q = MACRO_QUIZ[learnState.macroIdx];
+  const sel = learnState.macroSelected;
+  const total = MACRO_QUIZ.length;
+
+  let html = backBtn();
+  html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div style="font-size:12px;color:var(--muted)">Quiz FAE — Macroeconomía Ecuador</div>
+    <div style="font-size:12px;color:var(--green);font-weight:600">${learnState.macroIdx+1}/${total}</div>
+  </div>`;
+
+  html += `<div style="background:var(--s1);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:14px">
+    <div style="font-size:15px;font-weight:500;line-height:1.5">${q.p}</div>
+  </div>`;
+
+  q.ops.forEach((op,i)=>{
+    let bg='var(--s1)',border='var(--border)',color='var(--text)';
+    if(sel!==null){
+      if(i===q.r){bg='rgba(0,201,123,.15)';border='var(--green)';color='var(--green)'}
+      else if(i===sel&&sel!==q.r){bg='rgba(255,71,87,.1)';border='var(--red)';color='var(--red)'}
+    }
+    html += `<div onclick="${sel===null?`learnState.macroSelected=${i};renderLearn()`:''}" style="background:${bg};border:1px solid ${border};border-radius:12px;padding:14px 16px;margin-bottom:8px;cursor:${sel===null?'pointer':'default'};color:${color};font-size:13px;font-weight:500;display:flex;align-items:center;gap:10px">
+      <div style="width:24px;height:24px;border-radius:6px;border:2px solid ${border};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">${String.fromCharCode(65+i)}</div>
+      ${op}
+    </div>`;
+  });
+
+  if(sel!==null){
+    html += `<div style="background:rgba(0,201,123,.08);border:1px solid rgba(0,201,123,.3);border-radius:12px;padding:14px 16px;margin:12px 0;font-size:12px;color:var(--green);line-height:1.6">
+      <div style="font-weight:600;margin-bottom:4px">${sel===q.r?'Correcto':'La respuesta correcta es: '+q.ops[q.r]}</div>
+      ${q.exp}
+    </div>`;
+    html += `<button onclick="learnState.macroIdx=(learnState.macroIdx+1)%${total};learnState.macroSelected=null;renderLearn()" style="width:100%;padding:14px;border-radius:12px;font-size:14px;font-weight:500;color:var(--green);margin-top:4px">Siguiente pregunta ›</button>`;
+  }
+
+  document.getElementById('learn-content').innerHTML = html;
+}
+
+// ESTOICO
+function renderEstoico(){
+  const idx = learnState.estoicaIdx % ESTOICAS.length;
+  const e = ESTOICAS[idx];
+
+  let html = backBtn();
+  html += `<div style="background:var(--s1);border:1px solid var(--border);border-radius:20px;padding:28px 20px;margin-bottom:14px;text-align:center">
+    <div style="font-size:28px;margin-bottom:16px">⚡</div>
+    <div style="font-size:14px;line-height:1.8;color:var(--text);font-style:italic;margin-bottom:16px">"${e.cita}"</div>
+    <div style="font-size:12px;color:var(--orange);font-weight:600">— ${e.autor}</div>
+  </div>`;
+
+  html += `<div style="background:rgba(186,117,23,.08);border:1px solid rgba(186,117,23,.3);border-radius:14px;padding:16px;margin-bottom:14px">
+    <div style="font-size:11px;color:var(--orange);font-weight:600;letter-spacing:1px;margin-bottom:8px">REFLEXIÓN DEL DÍA</div>
+    <div style="font-size:13px;color:var(--text);line-height:1.6">${e.reflexion}</div>
+  </div>`;
+
+  // Mini diario para responder la reflexión
+  const reflKey = 'refl_'+new Date().toISOString().split('T')[0];
+  const reflSaved = localStorage.getItem(reflKey)||'';
+  html += `<div style="margin-bottom:14px">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Tu respuesta:</div>
+    <textarea id="refl-input" placeholder="Escribe tu reflexión aquí..." style="width:100%;background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:12px;color:var(--text);font-size:13px;min-height:100px;resize:none">${reflSaved}</textarea>
+    <button onclick="localStorage.setItem('refl_${reflKey.replace('refl_','')}',document.getElementById('refl-input').value);alert('Guardado')" style="margin-top:8px;padding:10px 20px;border-radius:10px;font-size:12px;font-weight:500;color:var(--orange)">Guardar reflexión</button>
+  </div>`;
+
+  html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <button onclick="learnState.estoicaIdx=Math.max(0,learnState.estoicaIdx-1);renderLearn()" style="padding:12px;border-radius:12px;font-size:13px">‹ Anterior</button>
+    <button onclick="learnState.estoicaIdx=(learnState.estoicaIdx+1)%${ESTOICAS.length};renderLearn()" style="padding:12px;border-radius:12px;font-size:13px;color:var(--orange)">Siguiente ›</button>
+  </div>`;
+
+  document.getElementById('learn-content').innerHTML = html;
+}
+
+// DIARIO PERSONAL
+function renderDiario(){
+  const hoy = getDiario();
+  const historial = getDiarioHistorial();
+
+  let html = backBtn();
+  html += `<div style="margin-bottom:14px">
+    <div style="font-size:13px;font-weight:500;margin-bottom:8px">Entrada de hoy — ${new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})}</div>
+    <textarea id="diario-input" placeholder="¿Qué pasó hoy? ¿Qué aprendiste? ¿Qué mejorarás mañana? Escribe libremente..." style="width:100%;background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:16px;color:var(--text);font-size:13px;min-height:180px;resize:none;line-height:1.7">${hoy}</textarea>
+    <button onclick="saveDiario(document.getElementById('diario-input').value);document.getElementById('diario-saved').style.display='block';setTimeout(()=>document.getElementById('diario-saved').style.display='none',2000)" style="width:100%;margin-top:10px;padding:14px;border-radius:12px;font-size:14px;font-weight:500;color:var(--green)">Guardar entrada</button>
+    <div id="diario-saved" style="display:none;text-align:center;color:var(--green);font-size:12px;margin-top:6px">Guardado correctamente</div>
+  </div>`;
+
+  if(historial.length>1){
+    html += `<div class="card">
+      <div class="card-title">Entradas anteriores</div>`;
+    historial.slice(1).forEach(e=>{
+      html += `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="font-size:11px;color:var(--orange);margin-bottom:4px">${e.fecha}</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.5">${e.texto.substring(0,120)}${e.texto.length>120?'...':''}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  document.getElementById('learn-content').innerHTML = html;
 }
 
 // Init
 renderHoy();
+renderMetas();
+renderLearn();
 </script>
 </body>
 </html>
